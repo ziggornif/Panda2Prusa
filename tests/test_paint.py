@@ -15,13 +15,35 @@ import zipfile
 import lxml.etree as ET
 import pytest
 
+from panda2prusa import ns
 from panda2prusa.convert import convert_file, describe, suggest_extruder_map, used_filaments
 from panda2prusa.paint import transform_states, used_states
+from panda2prusa.writer import _merge_object
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLES_DIR = os.environ.get("B2P_SAMPLES", os.path.join(HERE, "samples"))
 
 PAINT_ATTRS = ("paint_color", "mmu_segmentation")
+
+
+def test_merged_object_shares_paint_namespace():
+    key = ("3D/3dmodel.model", "1")
+    obj = ET.fromstring(f"""
+        <object xmlns="{ns.CORE}" id="1"><mesh>
+          <vertices><vertex/><vertex/><vertex/><vertex/></vertices>
+          <triangles>
+            <triangle v1="0" v2="1" v3="2" paint_color="4"/>
+            <triangle v1="1" v2="2" v3="3" paint_color="8"/>
+          </triangles>
+        </mesh></object>
+    """)
+    merged = _merge_object(key, {key: obj}, {key: key[0]}, [])
+    # Inspect before appending to resources, which reconciles redundant declarations.
+    data = ET.tostring(merged.element)
+    assert data.count(b"xmlns:slic3rpe=") == 1
+    assert b"xmlns:ns" not in data
+    paint = ns.q(ns.SLIC3RPE, "mmu_segmentation")
+    assert [t.get(paint) for t in merged.element.iter(ns.q(ns.CORE, "triangle"))] == ["4", "8"]
 
 
 def _paint_seq(path):

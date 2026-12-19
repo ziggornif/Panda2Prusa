@@ -184,7 +184,8 @@ def _merge_object(root_key, objs, src_path, parts: list) -> Optional[_MergedObje
             return parts[leaf_idx]
         return None
 
-    out_obj = ET.Element(ns.q(ns.CORE, "object"))
+    # Avoid reconciling a separate namespace declaration per painted triangle on append.
+    out_obj = ET.Element(ns.q(ns.CORE, "object"), nsmap={None: ns.CORE, "slic3rpe": ns.SLIC3RPE})
     out_obj.set("type", "model")
     src_root = objs[root_key]
     if src_root.get("name"):
